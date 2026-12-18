@@ -4,12 +4,15 @@ interface FormValues {
   [key: string]: string;
 }
 
-type FormSubmitHandler = (values: FormValues) => void;
+type FormSubmitHandler = (values: FormValues) => void | Promise<void>;
 
 export class PopupWithForm extends Popup {
   private form: HTMLFormElement;
   private inputs: HTMLInputElement[];
   private handleFormSubmit: FormSubmitHandler;
+  private submitButton: HTMLButtonElement;
+  private originalButtonText: string;
+  private isLoading: boolean = false;
 
   constructor(
     popupSelector: string,
@@ -28,6 +31,13 @@ export class PopupWithForm extends Popup {
         ".popup__input"
       )
     );
+
+    this.submitButton = this.form.querySelector(
+      ".popup__button"
+    ) as HTMLButtonElement;
+
+    this.originalButtonText =
+      this.submitButton.textContent?.trim() || "Guardar";
   }
 
   private getInputValues(): FormValues {
@@ -40,17 +50,38 @@ export class PopupWithForm extends Popup {
     return values;
   }
 
+  public renderLoading(isLoading: boolean): void {
+    this.isLoading = isLoading;
+
+    this.submitButton.textContent = isLoading
+      ? "Guardando..."
+      : this.originalButtonText;
+
+    this.submitButton.disabled =
+      isLoading || !this.form.checkValidity();
+  }
+
   public override setEventListeners(): void {
     super.setEventListeners();
 
-    this.form.addEventListener("submit", (evt: SubmitEvent) => {
+    this.form.addEventListener("submit", async (evt: SubmitEvent) => {
       evt.preventDefault();
 
-      if (!this.form.checkValidity()) {
+      if (this.isLoading || !this.form.checkValidity()) {
         return;
       }
 
-      this.handleFormSubmit(this.getInputValues());
+      this.renderLoading(true);
+
+      try {
+        await this.handleFormSubmit(this.getInputValues());
+
+      } catch (err: unknown) {
+        console.error("Error al enviar el formulario:", err);
+
+      } finally {
+        this.renderLoading(false);
+      }
     });
   }
 

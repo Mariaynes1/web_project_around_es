@@ -1,50 +1,52 @@
-# Tripleten web_project_around_es
+# Alrededor de los EE. UU.
 
 ## Descripción del proyecto
 
-Aplicación web interactiva que permite editar el perfil de un usuario, agregar fotografías de diferentes lugares, eliminar tarjetas, dar Me gusta y visualizar imágenes ampliadas.
-
-En esta etapa, el proyecto fue refactorizado utilizando TypeScript y los principios de la programación orientada a objetos (POO).
+Aplicación web interactiva que permite compartir fotografías de diferentes lugares, editar el perfil del usuario, agregar y eliminar tarjetas y dar likes.
 
 ## Funcionalidades
 
-- Edición del nombre y la descripción del perfil.
+- Edición del nombre y descripción del perfil.
+- Actualización de la fotografía del perfil.
 - Creación y eliminación de tarjetas.
-- Interacción con el botón Me gusta.
-- Visualización ampliada de fotografías.
+- Confirmación antes de eliminar tarjetas.
+- Visualización de imágenes ampliadas.
+- Sistema de likes.
 - Validación de formularios.
-- Gestión de ventanas emergentes.
+- Integración con la API de TripleTen.
+- Persistencia de datos en el servidor.
+- Indicadores de carga durante las solicitudes.
 
 ## Tecnologías utilizadas
 
 - HTML5
 - CSS3
-- JavaScript
 - TypeScript
 - Programación orientada a objetos (POO)
 - Metodología BEM
-- Git y GitHub
+- Fetch API
+- API REST
+- Promesas y async/await
+- Git
 
-## Arquitectura del proyecto
+## Instalación y ejecución
 
-El proyecto está organizado en siete clases:
+1. Instalar las dependencias con `npm install`.
+2. Compilar TypeScript con `npx tsc`.
+3. Abrir `public/index.html` mediante Live Server.
 
-- **FormValidator:** validación de formularios.
-- **Card:** creación y gestión de tarjetas.
-- **Section:** renderización e inserción de elementos.
-- **Popup:** gestión de ventanas emergentes.
-- **PopupWithImage:** visualización ampliada de imágenes.
-- **PopupWithForm:** gestión de formularios.
-- **UserInfo:** obtención y actualización de la información del usuario.
+## Sprint 9
 
-Se aplicaron los principios de encapsulación, herencia, polimorfismo y reutilización de código.
+Integración de la aplicación con el servidor mediante una API REST, utilizando solicitudes HTTP y autenticación mediante token.
 
-## Compilación
+## Configuración de la API
 
-Para compilar los archivos de TypeScript:
+Por seguridad, el token personal no se incluye en el repositorio.
 
-```bash
-npx tsc
-```
+Para ejecutar el proyecto:
 
-Los archivos fuente se encuentran en la carpeta `src` y los archivos compilados en la carpeta `public`.
+1. Copiar el archivo `src/scripts/utils/token.example.ts` y renombrar la copia como `token.ts`.
+2. Sustituir `TU_TOKEN_AQUI` por un token válido de la API de TripleTen.
+3. Ejecutar `npm install`.
+4. Ejecutar `npx tsc`.
+5. Abrir `public/index.html` mediante Live Server.

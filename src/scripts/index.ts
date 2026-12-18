@@ -1,42 +1,17 @@
 import { FormValidator } from "./components/FormValidator.js";
-import { defaultFormConfig } from "./utils/constants.js";
+import { defaultFormConfig, apiConfig } from "./utils/constants.js";
 import { Card } from "./components/Card.js";
 import { Section } from "./components/Section.js";
 import { PopupWithImage } from "./components/PopupWithImage.js";
 import { PopupWithForm } from "./components/PopupWithForm.js";
+import { PopupWithConfirmation } from "./components/PopupWithConfirmation.js";
 import { UserInfo } from "./components/UserInfo.js";
+import { Api } from "./components/Api.js";
+import { CardData } from "./utils/types.js";
 
-interface CardData {
-  name: string;
-  link: string;
-}
+const api = new Api(apiConfig);
 
-const initialCards: CardData[] = [
-  {
-    name: "Valle de Yosemite",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_yosemite.jpg"
-  },
-  {
-    name: "Lago Louise",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_lake-louise.jpg"
-  },
-  {
-    name: "Montañas Calvas",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_bald-mountains.jpg"
-  },
-  {
-    name: "Latemar",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_latemar.jpg"
-  },
-  {
-    name: "Parque Nacional de la Vanoise",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_vanoise.jpg"
-  },
-  {
-    name: "Lago di Braies",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_lago.jpg"
-  }
-];
+let currentUserId: string = "";
 
 // -------------------------------------
 // ELEMENTOS DEL DOM
@@ -50,12 +25,20 @@ const addButton = document.querySelector(
   ".profile__add-button"
 ) as HTMLButtonElement;
 
+const avatarEditButton = document.querySelector(
+  ".profile__avatar-edit-button"
+) as HTMLButtonElement;
+
 const formElement = document.querySelector(
   "#edit-profile-form"
 ) as HTMLFormElement;
 
 const addCardForm = document.querySelector(
   "#new-card-form"
+) as HTMLFormElement;
+
+const avatarForm = document.querySelector(
+  "#avatar-form"
 ) as HTMLFormElement;
 
 const nameInput = document.querySelector(
@@ -80,8 +63,14 @@ const addCardFormValidator = new FormValidator(
   addCardForm
 );
 
+const avatarFormValidator = new FormValidator(
+  defaultFormConfig,
+  avatarForm
+);
+
 editFormValidator.enableValidation();
 addCardFormValidator.enableValidation();
+avatarFormValidator.enableValidation();
 
 // -------------------------------------
 // USERINFO
@@ -89,7 +78,8 @@ addCardFormValidator.enableValidation();
 
 const userInfo = new UserInfo({
   nameSelector: ".profile__title",
-  jobSelector: ".profile__description"
+  jobSelector: ".profile__description",
+  avatarSelector: ".profile__image"
 });
 
 // -------------------------------------
@@ -101,6 +91,54 @@ const imagePopup = new PopupWithImage("#image-popup");
 imagePopup.setEventListeners();
 
 // -------------------------------------
+// POPUPWITHCONFIRMATION
+// -------------------------------------
+
+const confirmationPopup = new PopupWithConfirmation(
+  "#confirmation-popup"
+);
+
+confirmationPopup.setEventListeners();
+
+// -------------------------------------
+// LIKES
+// -------------------------------------
+
+async function handleLikeClick(card: Card): Promise<void> {
+  try {
+    const updatedCard = card.getIsLiked()
+      ? await api.removeLike(card.getId())
+      : await api.addLike(card.getId());
+
+    card.setLikeState(updatedCard.isLiked);
+
+  } catch (err: unknown) {
+    console.error("Error al actualizar el like:", err);
+  }
+}
+
+// -------------------------------------
+// ELIMINAR TARJETAS
+// -------------------------------------
+
+function handleDeleteClick(card: Card): void {
+  confirmationPopup.setSubmitAction(async () => {
+    try {
+      await api.deleteCard(card.getId());
+
+      card.removeCard();
+
+      confirmationPopup.close();
+
+    } catch (err: unknown) {
+      console.error("Error al eliminar tarjeta:", err);
+    }
+  });
+
+  confirmationPopup.open();
+}
+
+// -------------------------------------
 // CARD
 // -------------------------------------
 
@@ -110,7 +148,10 @@ function createCard(data: CardData): HTMLElement {
     "#card-template",
     (name: string, link: string) => {
       imagePopup.open(name, link);
-    }
+    },
+    handleLikeClick,
+    handleDeleteClick,
+    currentUserId
   );
 
   return card.generateCard();
@@ -122,7 +163,7 @@ function createCard(data: CardData): HTMLElement {
 
 const cardSection: Section<CardData> = new Section<CardData>(
   {
-    items: initialCards,
+    items: [],
     renderer: (item: CardData) => {
       cardSection.addItem(createCard(item));
     }
@@ -130,21 +171,29 @@ const cardSection: Section<CardData> = new Section<CardData>(
   ".cards__list"
 );
 
-cardSection.renderItems();
-
 // -------------------------------------
 // POPUPWITHFORM - EDITAR PERFIL
 // -------------------------------------
 
 const editProfilePopup = new PopupWithForm(
   "#edit-popup",
-  (values) => {
-    userInfo.setUserInfo({
-      name: values.name,
-      job: values.description
-    });
+  async (values) => {
+    try {
+      const updatedUser = await api.updateUserInfo({
+        name: values.name,
+        about: values.description
+      });
 
-    editProfilePopup.close();
+      userInfo.setUserInfo({
+        name: updatedUser.name,
+        job: updatedUser.about
+      });
+
+      editProfilePopup.close();
+
+    } catch (err: unknown) {
+      console.error("Error al actualizar el perfil:", err);
+    }
   }
 );
 
@@ -156,19 +205,48 @@ editProfilePopup.setEventListeners();
 
 const newCardPopup = new PopupWithForm(
   "#new-card-popup",
-  (values) => {
-    const cardElement = createCard({
-      name: values["place-name"],
-      link: values.link
-    });
+  async (values) => {
+    try {
+      const newCard = await api.addCard({
+        name: values["place-name"],
+        link: values.link
+      });
 
-    cardSection.addItem(cardElement);
+      cardSection.addItem(createCard(newCard));
 
-    newCardPopup.close();
+      newCardPopup.close();
+
+    } catch (err: unknown) {
+      console.error("Error al agregar tarjeta:", err);
+    }
   }
 );
 
 newCardPopup.setEventListeners();
+
+// -------------------------------------
+// POPUPWITHFORM - CAMBIAR AVATAR
+// -------------------------------------
+
+const avatarPopup = new PopupWithForm(
+  "#avatar-popup",
+  async (values) => {
+    try {
+      const updatedUser = await api.updateAvatar({
+        avatar: values.avatar
+      });
+
+      userInfo.setAvatar(updatedUser.avatar);
+
+      avatarPopup.close();
+
+    } catch (err: unknown) {
+      console.error("Error al actualizar el avatar:", err);
+    }
+  }
+);
+
+avatarPopup.setEventListeners();
 
 // -------------------------------------
 // EVENTOS
@@ -186,7 +264,55 @@ editButton.addEventListener("click", () => {
 });
 
 addButton.addEventListener("click", () => {
+  if (!currentUserId) {
+    return;
+  }
+
   addCardFormValidator.resetValidation();
 
   newCardPopup.open();
 });
+
+avatarEditButton.addEventListener("click", () => {
+  if (!currentUserId) {
+    return;
+  }
+
+  avatarFormValidator.resetValidation();
+
+  avatarPopup.open();
+});
+
+// -------------------------------------
+// CARGAR DATOS DESDE EL SERVIDOR
+// -------------------------------------
+
+async function loadInitialData(): Promise<void> {
+  try {
+    const [userData, initialCards] = await Promise.all([
+      api.getUserInfo(),
+      api.getInitialCards(),
+    ]);
+
+    currentUserId = userData._id;
+
+    userInfo.setUserInfo({
+      name: userData.name,
+      job: userData.about,
+    });
+
+    userInfo.setAvatar(userData.avatar);
+
+    initialCards.slice().reverse().forEach((item) => {
+      cardSection.addItem(createCard(item));
+    });
+
+    console.log("Usuario:", userData);
+    console.log("Tarjetas:", initialCards);
+
+  } catch (err: unknown) {
+    console.error("Fallo al cargar datos iniciales:", err);
+  }
+}
+
+loadInitialData();
